@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "CRED CRM Super Admin API",
-    "version": "0.0.5",
+    "version": "0.0.6",
     "description": "Backend for the CRED CRM Super Admin frontend: Super Admin login, plus one GET endpoint per sidebar page and POST /api/tenants to add a tenant (Dashboard, Tenants, Demos, Subscriptions, Plans & Pricing, Renewals, Billing & Invoices, Audit Logs).\n\nThere's no sample data in the backend. Every page reads its own database table, so a list is empty (`[]`) until rows are added, and the Dashboard counts are 0.\n\nHow to test:\n1. Pick the server above: **localhost** on the backend computer, or the **Wi-Fi address** from another computer.\n2. Run **POST /api/auth/login** with the Super Admin email and password (the backend owner shares these privately).\n3. Copy `data.token` from the reply.\n4. Click **Authorize** (top right), paste the token, and click Authorize.\n5. Every GET endpoint now works. Without the token they reply 401. The token lasts 1 hour; log in again after that."
   },
   "servers": [
@@ -259,10 +259,10 @@
         "tags": [
           "Renewals"
         ],
-        "summary": "List subscriptions that are about to expire",
+        "summary": "List subscriptions that end within the next 10 days",
         "responses": {
           "200": {
-            "description": "OK. `items` is `[]` when the table has no rows.",
+            "description": "OK. `items` is `[]` when no subscription ends within 10 days.",
             "content": {
               "application/json": {
                 "schema": {
@@ -274,7 +274,8 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           }
-        }
+        },
+        "description": "Built each time from the subscriptions table, not stored: every subscription with status Active or Trial active whose end date is between today and today + 10 days, soonest first. id is the subscription id with REN- instead of SUB-, daysLeft is days from today to expiryDate (0 = today), and reminderStatus is \"Not notified\" (sending reminders is not built yet)."
       }
     },
     "/api/billing/invoices": {
@@ -1063,7 +1064,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "example": "REN-101"
+            "example": "REN-1001"
           },
           "tenantId": {
             "type": "string",
@@ -1101,7 +1102,8 @@
           },
           "daysLeft": {
             "type": "integer",
-            "example": 0
+            "example": 0,
+            "description": "Days from today until expiryDate, 0 to 10 (0 = today)"
           },
           "inclGst": {
             "type": "number",
@@ -1113,7 +1115,8 @@
               "Notified",
               "Not notified",
               "Scheduled"
-            ]
+            ],
+            "example": "Not notified"
           },
           "lastReminderChannel": {
             "type": "string",

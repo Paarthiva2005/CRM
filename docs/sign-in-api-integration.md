@@ -173,7 +173,34 @@ Other values: the id is the next free `SUB-1001`, `SUB-1002`…; `tenantId` is t
 
 400 errors use the usual shape, `{ "success": false, "statusCode": 400, "message": "...", "data": null }`. Only the first problem found is reported.
 
-**Frontend change needed:** `AddTenantPage.tsx` currently stops in API mode with "POST /tenants API is missing". Instead, it should send the body above with `client.post('/tenants', body)`, then refresh the `tenant-accounts` query.
+**Frontend change needed:** see "Frontend changes needed for API mode" at the end.
+
+## Renewals: `GET /api/renewals`
+
+Renewals aren't stored or added by hand. Each time the page loads, the backend lists every subscription that **ends within the next 10 days** (counted from the date the plan was bought), soonest first.
+
+- **Shown:** subscriptions with status `Active` or `Trial active` whose end date is from today up to today + 10 days.
+- **Not shown:** ones with 11 or more days left, ones that already ended, and `Pending` or `Expired` ones.
+- Because every new tenant gets a subscription (see above), tenants appear here automatically: a Free Trial straight away (it ends after 7 days), and a Monthly plan from 19 days after purchase (10 days before its 30-day end).
+
+Reply example (today = 29 Dec 2026):
+
+```json
+{
+  "asOfDate": "29 Dec 2026",
+  "windowLabel": "29 Dec 2026 – 08 Jan 2027",
+  "items": [
+    { "id": "REN-1001", "tenantId": "TEN-1", "businessName": "Naveen Enterprises", "referenceId": "#0000001",
+      "plan": "Free Trial", "cycle": "7 days", "expiryDate": "2027-01-04", "daysLeft": 6,
+      "inclGst": 0.00, "reminderStatus": "Not notified" }
+  ]
+}
+```
+
+- `id` is the subscription id with `REN-` in place of `SUB-` (`SUB-1001` becomes `REN-1001`).
+- `daysLeft` is the number of days from today to `expiryDate` (0 = today).
+- `cycle` is `Monthly`, `Yearly` or `7 days`.
+- `reminderStatus` is always `Not notified` for now, and `lastReminderChannel` and `lastReminderTime` are left out, because sending reminders isn't built yet.
 
 ## CORS
 
@@ -188,6 +215,34 @@ Other values: the id is the next free `SUB-1001`, `SUB-1002`…; `tenantId` is t
 
 ## Frontend changes needed for API mode
 
-- `features/auth/session.ts`: `isSignedIn()` only returns true in mock mode. Base it on a stored token instead.
-- `features/auth/auth.service.ts`: add the remote adapter for `POST /auth/login`, and save `data.token`.
-- `shared/api/client.ts`: wire `getAccessToken` (return the saved token) and `onUnauthorized` (clear it and go to `/login`).
+Checked against frontend commit `102d9a7`. Login and the sidebar GETs are already connected.
+
+### 1. Dashboard "All Tenants" table is empty after a reload
+
+**Cause:** the tenant list request is switched **off** in API mode:
+
+```tsx
+useTenantAccounts({ enabled: env.VITE_DATA_SOURCE !== 'api' });
+```
+
+`enabled` is `false` in API mode, so `GET /api/tenants` is never sent from the Dashboard. The KPI cards still work because they come from `GET /api/dashboard`. The table only fills in if the Tenants page was opened first and left the list in the cache, which is why a reload empties it.
+
+**Fix:** turn the request on, in **2 files**:
+
+`src/features/dashboard/TenantTable.tsx`
+```diff
+-  const { data: accountList } = useTenantAccounts({ enabled: env.VITE_DATA_SOURCE !== 'api' });
++  const { data: accountList } = useTenantAccounts();
+```
+
+`src/features/dashboard/DashboardPage.tsx` (used by the CSV export)
+```diff
+-  const { data: apiTenants } = useTenantAccounts({ enabled: env.VITE_DATA_SOURCE !== 'api' });
++  const { data: apiTenants } = useTenantAccounts();
+```
+
+The backend needs no change: `GET /api/tenants` already returns every tenant, newest first.
+
+### 2. Add Tenant form
+
+`AddTenantPage.tsx` stops in API mode with "POST /tenants API is missing". Send the body described in "Add a tenant" above with `apiClient.post('/tenants', body)`, then refresh the `tenant-accounts`, `dashboard`, `subscriptions` and `renewals` queries.
