@@ -1,0 +1,11 @@
+package com.credhealth.crm.repository;
+
+import com.credhealth.crm.entity.Invoice;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+
+public interface InvoiceRepository extends JpaRepository<Invoice, String> {
+
+    List<Invoice> findAllByOrderByIdDesc();
+}

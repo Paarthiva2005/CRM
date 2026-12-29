@@ -1,0 +1,9 @@
+# Files Docker does not need to build the backend image
+.env
+.git
+.idea
+target
+backup
+docs
+CredCRM-Super-Admin
+*.http

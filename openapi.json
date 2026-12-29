@@ -1,0 +1,1431 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "CRED CRM Super Admin API",
+    "version": "0.0.4",
+    "description": "Backend for the CRED CRM Super Admin frontend: Super Admin login, plus one GET endpoint per sidebar page and POST /api/tenants to add a tenant (Dashboard, Tenants, Demos, Subscriptions, Plans & Pricing, Renewals, Billing & Invoices, Audit Logs).\n\nThere's no sample data in the backend. Every page reads its own database table, so a list is empty (`[]`) until rows are added, and the Dashboard counts are 0.\n\nHow to test:\n1. Pick the server above: **localhost** on the backend computer, or the **Wi-Fi address** from another computer.\n2. Run **POST /api/auth/login** with the Super Admin email and password (the backend owner shares these privately).\n3. Copy `data.token` from the reply.\n4. Click **Authorize** (top right), paste the token, and click Authorize.\n5. Every GET endpoint now works. Without the token they reply 401. The token lasts 1 hour; log in again after that."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8088",
+      "description": "Backend on this computer"
+    },
+    {
+      "url": "http://192.168.0.6:8088",
+      "description": "Backend computer on the Wi-Fi (this address can change after a reconnect)"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Auth",
+      "description": "Super Admin login"
+    },
+    {
+      "name": "Dashboard"
+    },
+    {
+      "name": "Tenants"
+    },
+    {
+      "name": "Demos"
+    },
+    {
+      "name": "Subscriptions"
+    },
+    {
+      "name": "Plans & Pricing"
+    },
+    {
+      "name": "Renewals"
+    },
+    {
+      "name": "Billing & Invoices"
+    },
+    {
+      "name": "Audit Logs"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Log in as Super Admin and get a token",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in. Copy data.token and use it with Authorize.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "description": "Wrong email or password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 401,
+                  "message": "Invalid email or password.",
+                  "data": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboard": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Dashboard numbers, counted from the database tables",
+        "responses": {
+          "200": {
+            "description": "OK. Every count is 0 when the tables are empty.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/tenants": {
+      "get": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "List all tenants, newest first",
+        "responses": {
+          "200": {
+            "description": "OK. An empty list `[]` when there are no tenants.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TenantResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Add a tenant (from the Add Tenant form)",
+        "description": "Saves a new tenant and returns it in the same shape as the list. Fields are checked first: a bad or missing field replies 400 with a message such as \"Enter a 10-digit mobile number.\"",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created. The new tenant, with its id (TEN-1, TEN-2, ...).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/demos": {
+      "get": {
+        "tags": [
+          "Demos"
+        ],
+        "summary": "List all demos, newest first",
+        "responses": {
+          "200": {
+            "description": "OK. `demos` is `[]` when the table has no rows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemosResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/subscriptions": {
+      "get": {
+        "tags": [
+          "Subscriptions"
+        ],
+        "summary": "List subscriptions and wallet transactions",
+        "responses": {
+          "200": {
+            "description": "OK. `subscriptions` and `walletTransactions` are `[]` when their tables have no rows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/plans": {
+      "get": {
+        "tags": [
+          "Plans & Pricing"
+        ],
+        "summary": "List pricing plans",
+        "responses": {
+          "200": {
+            "description": "OK. `tiers` is `[]` when the table has no rows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlansResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/renewals": {
+      "get": {
+        "tags": [
+          "Renewals"
+        ],
+        "summary": "List subscriptions that are about to expire",
+        "responses": {
+          "200": {
+            "description": "OK. `items` is `[]` when the table has no rows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenewalsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/billing/invoices": {
+      "get": {
+        "tags": [
+          "Billing & Invoices"
+        ],
+        "summary": "List invoices, newest first",
+        "responses": {
+          "200": {
+            "description": "OK. `invoices` is `[]` when the table has no rows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/activity-logs": {
+      "get": {
+        "tags": [
+          "Audit Logs"
+        ],
+        "summary": "List audit logs, newest first",
+        "responses": {
+          "200": {
+            "description": "OK. `logs` is `[]` when the table has no rows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityLogsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Paste the token from POST /api/auth/login (data.token). It lasts 1 hour."
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "No token, or the token is wrong or expired (empty body)"
+      },
+      "BadRequest": {
+        "description": "The login email or password is missing, or the body is not valid JSON; message says which",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "example": {
+              "success": false,
+              "statusCode": 400,
+              "message": "Email is required",
+              "data": null
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": false
+          },
+          "statusCode": {
+            "type": "integer",
+            "example": 400
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "nullable": true,
+            "example": null
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "change-me@email.com"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "example": "your-password"
+          }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "statusCode": {
+            "type": "integer",
+            "example": 200
+          },
+          "message": {
+            "type": "string",
+            "example": "Signed in successfully."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "authenticated": {
+                "type": "boolean",
+                "example": true
+              },
+              "token": {
+                "type": "string",
+                "example": "eyJhbGciOiJIUzI1NiJ9..."
+              },
+              "email": {
+                "type": "string",
+                "example": "change-me@email.com"
+              },
+              "name": {
+                "type": "string",
+                "example": "Super Admin"
+              }
+            }
+          }
+        }
+      },
+      "DashboardResponse": {
+        "type": "object",
+        "properties": {
+          "reportDate": {
+            "type": "string",
+            "example": "28 Dec 2026"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardMetric"
+            }
+          },
+          "growth": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthCount"
+            }
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanCount"
+            }
+          }
+        }
+      },
+      "DashboardMetric": {
+        "type": "object",
+        "required": [
+          "title",
+          "value",
+          "note"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "Total Tenants"
+          },
+          "value": {
+            "type": "integer",
+            "example": 250
+          },
+          "icon": {
+            "type": "string",
+            "description": "Left out for the Demos card",
+            "example": "users"
+          },
+          "note": {
+            "type": "string",
+            "example": "All tenant accounts"
+          }
+        }
+      },
+      "MonthCount": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "Dec"
+          },
+          "count": {
+            "type": "integer",
+            "example": 250
+          }
+        }
+      },
+      "PlanCount": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Basic"
+          },
+          "count": {
+            "type": "integer",
+            "example": 100
+          },
+          "color": {
+            "type": "string",
+            "example": "#265ed6"
+          }
+        }
+      },
+      "TenantOffer": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "string",
+            "example": "Basic"
+          },
+          "cycle": {
+            "type": "string",
+            "example": "Monthly"
+          },
+          "base": {
+            "type": "number",
+            "example": 499
+          },
+          "tax": {
+            "type": "number",
+            "example": 89.82
+          }
+        }
+      },
+      "TenantDetails": {
+        "type": "object",
+        "properties": {
+          "contact": {
+            "type": "string",
+            "example": "Deepak Kumar"
+          },
+          "mobile": {
+            "type": "string",
+            "example": "9876548021"
+          },
+          "dialCode": {
+            "type": "string",
+            "example": "+91"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "contact@shivamloans.com"
+          },
+          "gstin": {
+            "type": "string",
+            "description": "15 letters or digits",
+            "example": "10ABCDE1234F1Z5"
+          },
+          "city": {
+            "type": "string",
+            "example": "Gaya"
+          },
+          "region": {
+            "type": "string",
+            "example": "Bihar"
+          },
+          "address": {
+            "type": "string",
+            "example": "Station Road, Gaya"
+          },
+          "apiAccess": {
+            "type": "boolean",
+            "example": false
+          }
+        }
+      },
+      "TenantResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "TEN-1"
+          },
+          "name": {
+            "type": "string",
+            "example": "Shivam Loans"
+          },
+          "digits": {
+            "type": "string",
+            "example": "8021"
+          },
+          "status": {
+            "type": "string",
+            "example": "Active"
+          },
+          "remark": {
+            "type": "string",
+            "example": "New tenant"
+          },
+          "owner": {
+            "type": "string",
+            "example": "Mira Shah"
+          },
+          "used": {
+            "type": "integer",
+            "example": 0
+          },
+          "seats": {
+            "type": "integer",
+            "example": 1
+          },
+          "wallet": {
+            "type": "number",
+            "example": 0
+          },
+          "days": {
+            "type": "integer",
+            "example": 0
+          },
+          "offer": {
+            "$ref": "#/components/schemas/TenantOffer"
+          },
+          "details": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TenantDetails"
+              }
+            ],
+            "nullable": true,
+            "description": "null when the tenant was saved without details"
+          }
+        }
+      },
+      "DemosResponse": {
+        "type": "object",
+        "properties": {
+          "asOfDate": {
+            "type": "string",
+            "example": "2026-12-25"
+          },
+          "demos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Demo"
+            }
+          }
+        }
+      },
+      "Demo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "DEM-1012"
+          },
+          "tenantId": {
+            "type": "string",
+            "example": "TEN-8042"
+          },
+          "businessName": {
+            "type": "string",
+            "example": "Shivam Loans"
+          },
+          "referenceId": {
+            "type": "string",
+            "example": "#2071963"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-25"
+          },
+          "time": {
+            "type": "string",
+            "example": "03:00 PM"
+          },
+          "contactName": {
+            "type": "string",
+            "example": "Deepak Kumar"
+          },
+          "phone": {
+            "type": "string",
+            "example": "+91 9430244258"
+          },
+          "assignedTo": {
+            "type": "string",
+            "example": "C. Akhila"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Booked",
+              "Assigned",
+              "Completed"
+            ]
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "Ready to Convert",
+              "Under Review",
+              "Pending Demo",
+              "Interested",
+              "Not Interested"
+            ]
+          },
+          "remarks": {
+            "type": "string",
+            "example": "Wants Premium monthly and GSTIN setup"
+          }
+        }
+      },
+      "SubscriptionsResponse": {
+        "type": "object",
+        "properties": {
+          "asOfDate": {
+            "type": "string",
+            "example": "25 Dec 2026"
+          },
+          "subscriptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subscription"
+            }
+          },
+          "walletTransactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WalletTransaction"
+            }
+          }
+        }
+      },
+      "Subscription": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "SUB-1001"
+          },
+          "tenantId": {
+            "type": "string",
+            "example": "TEN-8042"
+          },
+          "businessName": {
+            "type": "string",
+            "example": "Shivam Loans"
+          },
+          "referenceId": {
+            "type": "string",
+            "example": "#2071893"
+          },
+          "plan": {
+            "type": "string",
+            "enum": [
+              "Basic",
+              "Premium",
+              "Professional",
+              "Free Trial"
+            ]
+          },
+          "cycle": {
+            "type": "string",
+            "enum": [
+              "Monthly",
+              "Yearly",
+              "7-day trial"
+            ]
+          },
+          "inclGst": {
+            "type": "number",
+            "example": 588.82
+          },
+          "credit": {
+            "type": "number",
+            "example": 0
+          },
+          "paid": {
+            "type": "number",
+            "example": 588.82
+          },
+          "gateway": {
+            "type": "string",
+            "enum": [
+              "Razorpay",
+              "Cashfree",
+              "No charge"
+            ]
+          },
+          "gatewayPlanId": {
+            "type": "string",
+            "example": "PLN-002"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-25"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-23"
+          },
+          "owner": {
+            "type": "string",
+            "example": "Mira Shah"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Active",
+              "Trial active",
+              "Pending",
+              "Expired"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "Renewal",
+              "Trial",
+              "New"
+            ]
+          }
+        }
+      },
+      "WalletTransaction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "WTX-90821"
+          },
+          "tenantId": {
+            "type": "string",
+            "example": "TEN-8021"
+          },
+          "businessName": {
+            "type": "string",
+            "example": "Orchid Finance"
+          },
+          "referenceId": {
+            "type": "string",
+            "example": "#4382976"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-25"
+          },
+          "time": {
+            "type": "string",
+            "example": "04:30 PM"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "Recharge",
+              "Debit"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "example": "Wallet recharge"
+          },
+          "description": {
+            "type": "string",
+            "example": "Prepaid verification wallet top-up"
+          },
+          "amount": {
+            "type": "number",
+            "example": 2500
+          },
+          "balanceAfter": {
+            "type": "number",
+            "example": 3000
+          },
+          "method": {
+            "type": "string",
+            "example": "Razorpay"
+          },
+          "performedByRole": {
+            "type": "string",
+            "example": "Super Admin"
+          },
+          "performedByName": {
+            "type": "string",
+            "example": "Arjun"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Success",
+              "Failed",
+              "Pending"
+            ]
+          },
+          "owner": {
+            "type": "string",
+            "example": "Neel Jain"
+          }
+        }
+      },
+      "PlansResponse": {
+        "type": "object",
+        "properties": {
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Plan"
+            }
+          }
+        }
+      },
+      "Plan": {
+        "type": "object",
+        "description": "Optional fields are left out when empty",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "PLN-002"
+          },
+          "name": {
+            "type": "string",
+            "example": "Basic"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "Free",
+              "Basic",
+              "Premium",
+              "Professional",
+              "Enterprise"
+            ]
+          },
+          "cycle": {
+            "type": "string",
+            "enum": [
+              "Trial",
+              "Monthly",
+              "Yearly",
+              "Custom"
+            ]
+          },
+          "basePrice": {
+            "type": "number",
+            "example": 499
+          },
+          "durationDays": {
+            "type": "integer",
+            "example": 30
+          },
+          "gstApplies": {
+            "type": "boolean",
+            "example": true
+          },
+          "gstRate": {
+            "type": "integer",
+            "example": 18
+          },
+          "activeTenants": {
+            "type": "integer",
+            "example": 3
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Active",
+              "Inactive"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "colorTheme": {
+            "type": "string",
+            "enum": [
+              "indigo",
+              "purple",
+              "blue",
+              "teal",
+              "amber"
+            ]
+          },
+          "customColor": {
+            "type": "string"
+          },
+          "iconName": {
+            "type": "string"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "internal"
+            ]
+          },
+          "includeTrial": {
+            "type": "boolean"
+          },
+          "trialDays": {
+            "type": "integer"
+          },
+          "seats": {
+            "type": "integer"
+          },
+          "unlimitedSeats": {
+            "type": "boolean"
+          },
+          "bureauLimit": {
+            "type": "string",
+            "example": "500 reports/mo"
+          },
+          "walletMinBalance": {
+            "type": "number"
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "bureauApi",
+              "mobileToPan",
+              "whatsapp",
+              "emailSms"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "12 Dec 2026"
+          }
+        }
+      },
+      "RenewalsResponse": {
+        "type": "object",
+        "properties": {
+          "asOfDate": {
+            "type": "string",
+            "example": "25 Dec 2026"
+          },
+          "windowLabel": {
+            "type": "string",
+            "example": "25 Dec 2026 – 01 Jan 2027"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Renewal"
+            }
+          }
+        }
+      },
+      "Renewal": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "REN-101"
+          },
+          "tenantId": {
+            "type": "string",
+            "example": "TEN-8302"
+          },
+          "businessName": {
+            "type": "string",
+            "example": "Smart Loans"
+          },
+          "referenceId": {
+            "type": "string",
+            "example": "#2078302"
+          },
+          "plan": {
+            "type": "string",
+            "enum": [
+              "Basic",
+              "Premium",
+              "Professional",
+              "Free Trial"
+            ]
+          },
+          "cycle": {
+            "type": "string",
+            "enum": [
+              "Monthly",
+              "Yearly",
+              "7 days"
+            ]
+          },
+          "expiryDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-25"
+          },
+          "daysLeft": {
+            "type": "integer",
+            "example": 0
+          },
+          "inclGst": {
+            "type": "number",
+            "example": 588.82
+          },
+          "reminderStatus": {
+            "type": "string",
+            "enum": [
+              "Notified",
+              "Not notified",
+              "Scheduled"
+            ]
+          },
+          "lastReminderChannel": {
+            "type": "string",
+            "description": "Left out when there was no reminder",
+            "enum": [
+              "WhatsApp",
+              "Email",
+              "SMS",
+              "Scheduled"
+            ]
+          },
+          "lastReminderTime": {
+            "type": "string",
+            "description": "Left out when there was no reminder",
+            "example": "2 hours ago"
+          }
+        }
+      },
+      "BillingResponse": {
+        "type": "object",
+        "properties": {
+          "asOfDate": {
+            "type": "string",
+            "example": "25 Dec 2026"
+          },
+          "invoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Invoice"
+            }
+          }
+        }
+      },
+      "Invoice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "INV-1012"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "example": "CRD-2026-27-62"
+          },
+          "tenantId": {
+            "type": "string",
+            "example": "TEN-8301"
+          },
+          "businessName": {
+            "type": "string",
+            "example": "Prime Capital"
+          },
+          "accountId": {
+            "type": "string",
+            "example": "#2679341"
+          },
+          "gstin": {
+            "type": "string",
+            "description": "Masked",
+            "example": "06••••••••••1Z0"
+          },
+          "plan": {
+            "type": "string",
+            "enum": [
+              "Basic",
+              "Premium",
+              "Professional"
+            ]
+          },
+          "cycle": {
+            "type": "string",
+            "enum": [
+              "Monthly",
+              "Yearly"
+            ]
+          },
+          "baseAmount": {
+            "type": "number",
+            "example": 1499
+          },
+          "gstAmount": {
+            "type": "number",
+            "example": 269.82
+          },
+          "totalAmount": {
+            "type": "number",
+            "example": 1768.82
+          },
+          "invoiceDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-19"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Paid",
+              "Unpaid",
+              "Overdue"
+            ]
+          }
+        }
+      },
+      "ActivityLogsResponse": {
+        "type": "object",
+        "properties": {
+          "asOfDate": {
+            "type": "string",
+            "example": "25 Dec 2026"
+          },
+          "logs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityLog"
+            }
+          }
+        }
+      },
+      "ActivityLog": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "AUD-1012"
+          },
+          "tenantId": {
+            "type": "string",
+            "example": "TEN-8042"
+          },
+          "tenantName": {
+            "type": "string",
+            "example": "Shivam Loans"
+          },
+          "module": {
+            "type": "string",
+            "enum": [
+              "Subscription",
+              "Wallet"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "example": "Plan upgraded"
+          },
+          "detail": {
+            "type": "string",
+            "example": "Switched from Free Trial to Basic (Monthly) · ₹588.82 incl. GST"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "Super Admin",
+              "Tenant Admin",
+              "System"
+            ]
+          },
+          "actorName": {
+            "type": "string",
+            "example": "Arjun Mehta"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-25"
+          },
+          "time": {
+            "type": "string",
+            "example": "11:30 AM"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Success",
+              "Failed",
+              "Warning"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "example": "Admin Portal"
+          }
+        }
+      },
+      "TenantRequest": {
+        "type": "object",
+        "description": "What the Add Tenant form sends. The backend fills in id, digits (last 4 digits of the mobile), used (0), seats (1), remark (\"New tenant\") and days (7 for Free Trial, otherwise 0).",
+        "required": [
+          "name",
+          "owner",
+          "wallet",
+          "status",
+          "offer",
+          "details"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Shivam Loans"
+          },
+          "owner": {
+            "type": "string",
+            "example": "Mira Shah"
+          },
+          "wallet": {
+            "type": "number",
+            "minimum": 0,
+            "description": "0 or more, up to two decimals",
+            "example": 0
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Active",
+              "Inactive",
+              "Pending Approval / On Hold"
+            ],
+            "example": "Active"
+          },
+          "offer": {
+            "$ref": "#/components/schemas/TenantOfferRequest"
+          },
+          "details": {
+            "$ref": "#/components/schemas/TenantDetailsRequest"
+          }
+        }
+      },
+      "TenantOfferRequest": {
+        "type": "object",
+        "required": [
+          "plan",
+          "cycle",
+          "base",
+          "tax"
+        ],
+        "description": "One of the frontend's offers, e.g. Basic / Monthly / 499 / 89.82",
+        "properties": {
+          "plan": {
+            "type": "string",
+            "example": "Basic"
+          },
+          "cycle": {
+            "type": "string",
+            "example": "Monthly"
+          },
+          "base": {
+            "type": "number",
+            "minimum": 0,
+            "example": 499
+          },
+          "tax": {
+            "type": "number",
+            "minimum": 0,
+            "example": 89.82
+          }
+        }
+      },
+      "TenantDetailsRequest": {
+        "type": "object",
+        "required": [
+          "contact",
+          "mobile",
+          "dialCode",
+          "email",
+          "gstin",
+          "city",
+          "region",
+          "address",
+          "apiAccess"
+        ],
+        "properties": {
+          "contact": {
+            "type": "string",
+            "example": "Deepak Kumar"
+          },
+          "mobile": {
+            "type": "string",
+            "pattern": "^\\d{10}$",
+            "example": "9876548021"
+          },
+          "dialCode": {
+            "type": "string",
+            "example": "+91"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "contact@shivamloans.com"
+          },
+          "gstin": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]{15}$",
+            "description": "Saved in capital letters",
+            "example": "10ABCDE1234F1Z5"
+          },
+          "city": {
+            "type": "string",
+            "example": "Gaya"
+          },
+          "region": {
+            "type": "string",
+            "example": "Bihar"
+          },
+          "address": {
+            "type": "string",
+            "example": "Station Road, Gaya"
+          },
+          "apiAccess": {
+            "type": "boolean",
+            "example": false
+          }
+        }
+      }
+    }
+  }
+}
