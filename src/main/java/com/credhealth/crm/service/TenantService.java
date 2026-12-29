@@ -8,8 +8,10 @@ import com.credhealth.crm.entity.Subscription;
 import com.credhealth.crm.entity.Tenant;
 import com.credhealth.crm.repository.SubscriptionRepository;
 import com.credhealth.crm.repository.TenantRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -34,6 +36,23 @@ public class TenantService {
             replies.add(TenantResponse.from(tenant));
         }
         return replies;
+    }
+
+    // Finds a tenant by the id the frontend uses, e.g. "TEN-4".
+    // Used by Schedule Demo and Generate Invoice. Unknown id: 404 "Tenant not found."
+    public Tenant findTenant(String tenantId) {
+        try {
+            Long id = Long.valueOf(tenantId.replace(TenantResponse.ID_PREFIX, ""));
+            return tenantRepository.findById(id)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Tenant not found."));
+        } catch (NumberFormatException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Tenant not found.");
+        }
+    }
+
+    // The reference shown under a business name, e.g. #0000004 for TEN-4
+    public static String referenceId(Tenant tenant) {
+        return String.format("#%07d", tenant.getId());
     }
 
     // Saves a tenant from the Add Tenant form, plus a subscription for its plan,
@@ -146,7 +165,7 @@ public class TenantService {
                 "SUB-" + number,
                 TenantResponse.ID_PREFIX + tenant.getId(),       // e.g. TEN-1
                 tenant.getName(),
-                String.format("#%07d", tenant.getId()),         // e.g. #0000001
+                referenceId(tenant),                             // e.g. #0000001
                 plan,
                 cycle,
                 inclGst,

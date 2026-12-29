@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "CRED CRM Super Admin API",
-    "version": "0.0.6",
+    "version": "0.0.7",
     "description": "Backend for the CRED CRM Super Admin frontend: Super Admin login, plus one GET endpoint per sidebar page and POST /api/tenants to add a tenant (Dashboard, Tenants, Demos, Subscriptions, Plans & Pricing, Renewals, Billing & Invoices, Audit Logs).\n\nThere's no sample data in the backend. Every page reads its own database table, so a list is empty (`[]`) until rows are added, and the Dashboard counts are 0.\n\nHow to test:\n1. Pick the server above: **localhost** on the backend computer, or the **Wi-Fi address** from another computer.\n2. Run **POST /api/auth/login** with the Super Admin email and password (the backend owner shares these privately).\n3. Copy `data.token` from the reply.\n4. Click **Authorize** (top right), paste the token, and click Authorize.\n5. Every GET endpoint now works. Without the token they reply 401. The token lasts 1 hour; log in again after that."
   },
   "servers": [
@@ -205,6 +205,58 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           }
+        },
+        "description": "asOfDate is today."
+      },
+      "post": {
+        "tags": [
+          "Demos"
+        ],
+        "summary": "Schedule a demo (from the Schedule Demo form)",
+        "description": "Saves a new demo and returns it. The backend fills in id (DEM-1001, DEM-1002, ...), businessName and referenceId from the tenant, status \"Booked\" and intent \"Pending Demo\". Empty contactName, phone or remarks use the tenant's contact, the tenant's mobile and \"Product walkthrough scheduled\". The Dashboard Demos card counts it straight away.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created. The saved demo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Demo"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Not found: Tenant not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 404,
+                  "message": "Tenant not found.",
+                  "data": null
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -298,6 +350,58 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           }
+        },
+        "description": "asOfDate is today."
+      },
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Generate an invoice (from the Generate Invoice form)",
+        "description": "Saves a new invoice and returns it. The backend fills in id (INV-1001, ...), invoiceNumber (CRD-<financial year>-<number>, e.g. CRD-2026-27-01), the base price of the plan (Basic 499 / 4990, Premium 999 / 9990, Professional 1499 / 14990 for Monthly / Yearly), 18% GST, the total, today's date, and businessName, accountId and a masked GSTIN from the tenant. The Billing KPI cards are worked out from the saved invoices.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created. The saved invoice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Not found: Tenant not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 404,
+                  "message": "Tenant not found.",
+                  "data": null
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -320,6 +424,69 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/billing/invoices/{id}/status": {
+      "patch": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Change an invoice's status (Mark as Paid)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "INV-1001"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceStatusRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK. The changed invoice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Not found: Invoice not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 404,
+                  "message": "Invoice not found.",
+                  "data": null
+                }
+              }
+            }
           }
         }
       }
@@ -1426,6 +1593,104 @@
           "apiAccess": {
             "type": "boolean",
             "example": false
+          }
+        }
+      },
+      "DemoRequest": {
+        "type": "object",
+        "required": [
+          "tenantId",
+          "date",
+          "time",
+          "assignedTo"
+        ],
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "example": "TEN-1"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-30"
+          },
+          "time": {
+            "type": "string",
+            "example": "03:00 PM"
+          },
+          "contactName": {
+            "type": "string",
+            "description": "Optional. Empty: the tenant's contact",
+            "example": "Naveen"
+          },
+          "phone": {
+            "type": "string",
+            "description": "Optional. Empty: the tenant's mobile",
+            "example": "+91 7878787878"
+          },
+          "assignedTo": {
+            "type": "string",
+            "example": "Mira Shah"
+          },
+          "remarks": {
+            "type": "string",
+            "description": "Optional",
+            "example": "Product walkthrough scheduled"
+          }
+        }
+      },
+      "InvoiceRequest": {
+        "type": "object",
+        "required": [
+          "tenantId",
+          "plan",
+          "cycle"
+        ],
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "example": "TEN-1"
+          },
+          "plan": {
+            "type": "string",
+            "enum": [
+              "Basic",
+              "Premium",
+              "Professional"
+            ]
+          },
+          "cycle": {
+            "type": "string",
+            "enum": [
+              "Monthly",
+              "Yearly"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Paid",
+              "Unpaid",
+              "Overdue"
+            ],
+            "description": "Optional. Empty: Unpaid"
+          }
+        }
+      },
+      "InvoiceStatusRequest": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "Paid",
+              "Unpaid",
+              "Overdue"
+            ],
+            "example": "Paid"
           }
         }
       }

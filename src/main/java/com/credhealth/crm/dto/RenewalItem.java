@@ -11,7 +11,7 @@ import java.time.LocalDate;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record RenewalItem(
         String id,                  // e.g. REN-1001 for subscription SUB-1001
-        String tenantId,            // e.g. TEN-1
+        String tenantId,
         String businessName,
         String referenceId,
         String plan,                // Basic, Premium, Professional or Free Trial

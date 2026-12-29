@@ -202,6 +202,61 @@ Reply example (today = 29 Dec 2026):
 - `cycle` is `Monthly`, `Yearly` or `7 days`.
 - `reminderStatus` is always `Not notified` for now, and `lastReminderChannel` and `lastReminderTime` are left out, because sending reminders isn't built yet.
 
+## Schedule a demo: `POST /api/demos`
+
+Send only what the Schedule Demo form asks for. The backend looks up the tenant and fills in the rest.
+
+```json
+{
+  "tenantId": "TEN-1",
+  "date": "2026-12-30",
+  "time": "03:00 PM",
+  "contactName": "",
+  "phone": "",
+  "assignedTo": "Mira Shah",
+  "remarks": ""
+}
+```
+
+- Required: `tenantId`, `date` (YYYY-MM-DD), `time`, `assignedTo`.
+- Optional: an empty `contactName` uses the tenant's contact, an empty `phone` uses the tenant's mobile, and empty `remarks` becomes "Product walkthrough scheduled".
+- Reply: **`201 Created`** with the saved demo (`DEM-1001`, `DEM-1002`, ...), status `Booked` and intent `Pending Demo`.
+- Errors: `400` with a message such as "Choose a demo date.", or `404` "Tenant not found.".
+- `GET /api/demos` now returns today as `asOfDate`, so the Today and Upcoming counts are correct. The Dashboard "Demos" card counts the new demo straight away.
+
+## Generate an invoice: `POST /api/billing/invoices`
+
+```json
+{ "tenantId": "TEN-1", "plan": "Premium", "cycle": "Monthly", "status": "Unpaid" }
+```
+
+- Required: `tenantId`, `plan` (`Basic`, `Premium` or `Professional`) and `cycle` (`Monthly` or `Yearly`). `status` is optional and is `Unpaid` when left out.
+- The backend fills in:
+
+| Field | Value |
+|---|---|
+| `id` | `INV-1001`, `INV-1002`, ... |
+| `invoiceNumber` | `CRD-2026-27-01` (financial year, then the number) |
+| `baseAmount` | Basic 499 / 4990, Premium 999 / 9990, Professional 1499 / 14990 (Monthly / Yearly), the same as the form |
+| `gstAmount`, `totalAmount` | 18% GST, and base + GST |
+| `invoiceDate` | today |
+| `businessName`, `accountId`, `gstin` | from the tenant (GSTIN masked, e.g. `29••••••••••1Z5`) |
+
+- Reply: **`201 Created`** with the saved invoice.
+- Errors: `400` (for example "Plan must be Basic, Premium or Professional."), or `404` "Tenant not found.".
+- The Billing KPI cards (Total invoiced, Amount paid, Outstanding, GST collected) are worked out by the page from `GET /api/billing/invoices`, so they include saved invoices after a reload.
+
+## Mark as Paid: `PATCH /api/billing/invoices/{id}/status`
+
+```
+PATCH /api/billing/invoices/INV-1001/status
+{ "status": "Paid" }
+```
+
+- `status` must be `Paid`, `Unpaid` or `Overdue`.
+- Reply: **`200 OK`** with the changed invoice.
+- Errors: `400` for a wrong status, or `404` "Invoice not found.".
+
 ## CORS
 
 - Allowed frontend address: **`http://localhost:5173`** (Vite's default).
@@ -246,3 +301,17 @@ The backend needs no change: `GET /api/tenants` already returns every tenant, ne
 ### 2. Add Tenant form
 
 `AddTenantPage.tsx` stops in API mode with "POST /tenants API is missing". Send the body described in "Add a tenant" above with `apiClient.post('/tenants', body)`, then refresh the `tenant-accounts`, `dashboard`, `subscriptions` and `renewals` queries.
+
+### 3. Schedule Demo, Generate Invoice and Mark as Paid are lost after a reload
+
+**Cause:** `useDemos.ts` (`scheduleDemo`) and `useBilling.ts` (`createInvoice`, `updateStatus`) only change the browser's cached copy (`setQueryData`). Nothing is sent to the backend, so a reload loads the list again without them.
+
+**Fix:** in API mode, send each one to the backend, then reload the list:
+
+| Action | File and function | Call |
+|---|---|---|
+| Schedule Demo | `demos/useDemos.ts`, `scheduleDemo` | `apiClient.post('/demos', { tenantId, date, time, contactName, phone, assignedTo, remarks })` |
+| Generate Invoice | `billing/useBilling.ts`, `createInvoice` | `apiClient.post('/billing/invoices', { tenantId, plan, cycle, status })` |
+| Mark as Paid | `billing/useBilling.ts`, `updateStatus` | `apiClient.patch(`/billing/invoices/${invoiceId}/status`, { status })` |
+
+After each call succeeds, refresh the queries: `['demos']` and `['dashboard']` for a demo, `['billing']` for an invoice (`client.invalidateQueries({ queryKey: [...] })`).
