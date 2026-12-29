@@ -31,7 +31,6 @@ services:
       DB_HOST: employee-db
       DB_PORT: "5432"
 
-    # Start the backend only after the database is ready
     depends_on:
       employee-db:
         condition: service_healthy
