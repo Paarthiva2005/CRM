@@ -4,11 +4,15 @@ import com.credhealth.crm.dto.TenantDetails;
 import com.credhealth.crm.dto.TenantOffer;
 import com.credhealth.crm.dto.TenantRequest;
 import com.credhealth.crm.dto.TenantResponse;
+import com.credhealth.crm.entity.Subscription;
 import com.credhealth.crm.entity.Tenant;
+import com.credhealth.crm.repository.SubscriptionRepository;
 import com.credhealth.crm.repository.TenantRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,9 +21,11 @@ import java.util.List;
 public class TenantService {
 
     private final TenantRepository tenantRepository;
+    private final SubscriptionRepository subscriptionRepository;
 
-    public TenantService(TenantRepository tenantRepository) {
+    public TenantService(TenantRepository tenantRepository, SubscriptionRepository subscriptionRepository) {
         this.tenantRepository = tenantRepository;
+        this.subscriptionRepository = subscriptionRepository;
     }
 
     public List<TenantResponse> getAll() {
@@ -30,7 +36,10 @@ public class TenantService {
         return replies;
     }
 
-    // Saves a tenant from the Add Tenant form and returns it in the same shape as the list
+    // Saves a tenant from the Add Tenant form, plus a subscription for its plan,
+    // and returns the tenant in the same shape as the list.
+    // @Transactional: both are saved together, or neither is saved if something fails.
+    @Transactional
     public TenantResponse create(TenantRequest request) {
         TenantOffer offer = request.offer();
         TenantDetails details = request.details();
@@ -73,6 +82,99 @@ public class TenantService {
 
         // The database gives the new id (1, 2, 3...), shown as TEN-1, TEN-2, TEN-3...
         Tenant saved = tenantRepository.save(tenant);
+
+        // The plan chosen on the form becomes the tenant's first subscription
+        subscriptionRepository.save(createSubscription(saved));
+
         return TenantResponse.from(saved);
+    }
+
+    // Builds the first subscription for a new tenant, so it shows on the Subscriptions page
+    private Subscription createSubscription(Tenant tenant) {
+        String plan = tenant.getOfferPlan();
+        boolean isTrial = plan.equals("Free Trial");
+        boolean isYearly = tenant.getOfferCycle().equals("Yearly");
+        boolean isActive = tenant.getStatus().equals("Active");
+
+        // Next free id: SUB-1001, SUB-1002, ...
+        long number = 1000 + subscriptionRepository.count() + 1;
+        while (subscriptionRepository.existsById("SUB-" + number)) {
+            number++;
+        }
+
+        // Dates, the same lengths as the frontend's sample data
+        LocalDate startDate = LocalDate.now();
+        LocalDate endDate;
+        String cycle;
+        if (isTrial) {
+            cycle = "7-day trial";
+            endDate = startDate.plusDays(6);
+        } else if (isYearly) {
+            cycle = "Yearly";
+            endDate = startDate.plusYears(1).minusDays(1);
+        } else {
+            cycle = "Monthly";
+            endDate = startDate.plusDays(29);
+        }
+
+        // Price including GST = base price + tax
+        BigDecimal inclGst = tenant.getOfferBase().add(tenant.getOfferTax());
+
+        String status;
+        String kind;
+        String gateway;
+        BigDecimal paid;
+        if (isTrial) {
+            status = "Trial active";
+            kind = "Trial";
+            gateway = "No charge";
+            paid = BigDecimal.ZERO;
+        } else if (isActive) {
+            status = "Active";
+            kind = "New";
+            gateway = "Razorpay";
+            paid = inclGst;
+        } else {
+            // Tenant is Inactive or on hold: the subscription waits for payment
+            status = "Pending";
+            kind = "New";
+            gateway = "Razorpay";
+            paid = BigDecimal.ZERO;
+        }
+
+        return new Subscription(
+                "SUB-" + number,
+                TenantResponse.ID_PREFIX + tenant.getId(),       // e.g. TEN-1
+                tenant.getName(),
+                String.format("#%07d", tenant.getId()),         // e.g. #0000001
+                plan,
+                cycle,
+                inclGst,
+                BigDecimal.ZERO,                                // no credit
+                paid,
+                gateway,
+                planId(plan, isYearly),
+                startDate,
+                endDate,
+                tenant.getOwner(),
+                status,
+                kind);
+    }
+
+    // The plan ids used on the Plans & Pricing page
+    private String planId(String plan, boolean isYearly) {
+        if (plan.equals("Free Trial")) {
+            return "PLN-001";
+        }
+        if (plan.equals("Basic")) {
+            return isYearly ? "PLN-003" : "PLN-002";
+        }
+        if (plan.equals("Premium")) {
+            return isYearly ? "PLN-005" : "PLN-004";
+        }
+        if (plan.equals("Professional")) {
+            return isYearly ? "PLN-007" : "PLN-006";
+        }
+        return "";
     }
 }

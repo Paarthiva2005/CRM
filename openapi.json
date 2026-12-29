@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "CRED CRM Super Admin API",
-    "version": "0.0.4",
+    "version": "0.0.5",
     "description": "Backend for the CRED CRM Super Admin frontend: Super Admin login, plus one GET endpoint per sidebar page and POST /api/tenants to add a tenant (Dashboard, Tenants, Demos, Subscriptions, Plans & Pricing, Renewals, Billing & Invoices, Audit Logs).\n\nThere's no sample data in the backend. Every page reads its own database table, so a list is empty (`[]`) until rows are added, and the Dashboard counts are 0.\n\nHow to test:\n1. Pick the server above: **localhost** on the backend computer, or the **Wi-Fi address** from another computer.\n2. Run **POST /api/auth/login** with the Super Admin email and password (the backend owner shares these privately).\n3. Copy `data.token` from the reply.\n4. Click **Authorize** (top right), paste the token, and click Authorize.\n5. Every GET endpoint now works. Without the token they reply 401. The token lasts 1 hour; log in again after that."
   },
   "servers": [
@@ -154,7 +154,7 @@
           "Tenants"
         ],
         "summary": "Add a tenant (from the Add Tenant form)",
-        "description": "Saves a new tenant and returns it in the same shape as the list. Fields are checked first: a bad or missing field replies 400 with a message such as \"Enter a 10-digit mobile number.\"",
+        "description": "Saves a new tenant and returns it in the same shape as the list. Fields are checked first: a bad or missing field replies 400 with a message such as \"Enter a 10-digit mobile number.\" The plan chosen on the form is also saved as the tenant's first subscription, so it appears in GET /api/subscriptions (Free Trial: \"Trial active\"; paid plan with an Active tenant: \"Active\"; otherwise \"Pending\").",
         "requestBody": {
           "required": true,
           "content": {

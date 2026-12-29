@@ -153,6 +153,16 @@ Send the Add Tenant form's fields, with `Authorization: Bearer <token>` and `Con
 
 **Success:** `201 Created` with the new tenant, in the same shape as one row of `GET /api/tenants`. The GSTIN is saved in capital letters.
 
+**A subscription is created automatically.** The plan chosen on the form becomes the tenant's first subscription, so it shows on the Subscriptions page (`GET /api/subscriptions`) and in the Dashboard's Active Subscriptions card:
+
+| Plan and tenant status | Subscription `status` / `kind` | `cycle` | `paid` | `gateway` | Ends |
+|---|---|---|---|---|---|
+| Free Trial | `Trial active` / `Trial` | `7-day trial` | 0 | `No charge` | start + 6 days |
+| Paid plan, tenant `Active` | `Active` / `New` | `Monthly` or `Yearly` | base + tax | `Razorpay` | Monthly: start + 29 days · Yearly: start + 1 year − 1 day |
+| Paid plan, tenant `Inactive` or on hold | `Pending` / `New` | `Monthly` or `Yearly` | 0 | `Razorpay` | the same as above |
+
+Other values: the id is the next free `SUB-1001`, `SUB-1002`…; `tenantId` is the new tenant's id (`TEN-1`); `businessName` and `owner` come from the tenant; `inclGst` is base + tax; `credit` is 0; `startDate` is today; `gatewayPlanId` is the matching plan on Plans & Pricing (`PLN-001` Free Trial, `PLN-002`/`003` Basic, `PLN-004`/`005` Premium, `PLN-006`/`007` Professional, Monthly/Yearly); `referenceId` is the tenant number, e.g. `#0000001`. The tenant and its subscription are saved together, so if one fails, neither is saved.
+
 **Errors:**
 
 | Status | When | `message` (example) |
